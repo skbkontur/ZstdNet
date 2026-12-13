@@ -3,7 +3,7 @@
 [![Build and test](https://github.com/skbkontur/ZstdNet/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/skbkontur/ZstdNet/actions/workflows/build-and-test.yml)
 [![NuGet](https://img.shields.io/nuget/v/ZstdNet.svg)](https://www.nuget.org/packages/ZstdNet/)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/ZstdNet.svg)](https://www.nuget.org/packages/ZstdNet)
-[![Reproducible Build](https://img.shields.io/badge/.NET%20Build-Reproducible-green)](https://nuget.info/packages/ZstdNet/1.5.7)
+[![Reproducible Build](https://img.shields.io/badge/.NET%20Build-Reproducible-green)](https://nuget.info/packages/ZstdNet/1.6.0)
 [![Provenance Attestation](https://img.shields.io/badge/Provenance-Attested-green)](https://github.com/skbkontur/ZstdNet/attestations)
 
 **ZstdNet** is a wrapper of **Zstd** native library for .NET languages targeting `netstadard2.{0|1}`.
@@ -51,7 +51,7 @@ If the given destination buffer is too small, `ZstdException` with `ZSTD_error_d
 error code is thrown. If an unexpected end of a compressed stream is detected during decompression,
 `ZstdException` with `ZSTD_error_noForwardProgress_inputEmpty` error code is thrown.
 
-Check [zstd_errors.h](https://github.com/facebook/zstd/blob/v1.5.7/lib/zstd_errors.h#L60) for more info.
+Check [zstd_errors.h](https://github.com/facebook/zstd/blob/v1.6.0/lib/zstd_errors.h#L60) for more info.
 
 ### Compressor class
 
@@ -154,7 +154,7 @@ performance and memory overhead.
     - `IReadOnlyDictionary<ZSTD_cParameter, int> advancedParams` &mdash; advanced API provides a way
       to set specific parameters during compression. For example, it allows you to compress with multiple threads,
       enable long distance matching mode and more.
-      Check [zstd.h](https://github.com/facebook/zstd/blob/v1.5.7/lib/zstd.h#L349) for additional info.
+      Check [zstd.h](https://github.com/facebook/zstd/blob/v1.6.0/lib/zstd.h#L374) for additional info.
 
   Specified options will be exposed in read-only fields.
 
@@ -272,7 +272,7 @@ performance and memory overhead.
       Default is `null` (no dictionary).
     - `IReadOnlyDictionary<ZSTD_dParameter, int> advancedParams` &mdash; advanced decompression API
       that allows you to set parameters like maximum memory usage.
-      Check [zstd.h](https://github.com/facebook/zstd/blob/v1.5.7/lib/zstd.h#L640) for additional info.
+      Check [zstd.h](https://github.com/facebook/zstd/blob/v1.6.0/lib/zstd.h#L666) for additional info.
 
   Specified options will be exposed in read-only fields.
 
