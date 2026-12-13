@@ -20,6 +20,7 @@ namespace ZstdNet
 		private IntPtr dStream;
 		private UIntPtr pos;
 		private UIntPtr size;
+		private UIntPtr result;
 
 		public readonly DecompressionOptions Options;
 
@@ -105,8 +106,12 @@ namespace ZstdNet
 
 			var inputSpan = new Span<byte>(inputBuffer, 0, bufferSize);
 
-			while(!output.IsFullyConsumed && (!input.IsFullyConsumed || FillInputBuffer(inputSpan, ref input) > 0))
-				Decompress(buffer, ref output, ref input);
+			int bytesRead = -1;
+			while(!output.IsFullyConsumed && (!input.IsFullyConsumed || (bytesRead = FillInputBuffer(inputSpan, ref input)) > 0))
+				result = Decompress(buffer, ref output, ref input);
+
+			if(bytesRead == 0 && result != UIntPtr.Zero)
+				throw new ZstdException(ZSTD_ErrorCode.ZSTD_error_noForwardProgress_inputEmpty, "End of stream reached, last frame is incomplete");
 
 			pos = input.pos;
 			size = input.size;
@@ -125,11 +130,11 @@ namespace ZstdNet
 			var input = new ZSTD_Buffer(pos, size);
 			var output = new ZSTD_Buffer(UIntPtr.Zero, (UIntPtr)buffer.Length);
 
+			int bytesRead = -1;
 			while(!output.IsFullyConsumed)
 			{
 				if(input.IsFullyConsumed)
 				{
-					int bytesRead;
 #if !NETSTANDARD2_0
 					if((bytesRead = await innerStream.ReadAsync(inputMemory, cancellationToken).ConfigureAwait(false)) == 0)
 #else
@@ -141,8 +146,11 @@ namespace ZstdNet
 					input.pos = UIntPtr.Zero;
 				}
 
-				Decompress(buffer.Span, ref output, ref input);
+				result = Decompress(buffer.Span, ref output, ref input);
 			}
+
+			if(bytesRead == 0 && result != UIntPtr.Zero)
+				throw new ZstdException(ZSTD_ErrorCode.ZSTD_error_noForwardProgress_inputEmpty, "End of stream reached, last frame is incomplete");
 
 			pos = input.pos;
 			size = input.size;
@@ -150,7 +158,7 @@ namespace ZstdNet
 			return (int)output.pos;
 		}
 
-		private unsafe void Decompress(Span<byte> buffer, ref ZSTD_Buffer output, ref ZSTD_Buffer input)
+		private unsafe UIntPtr Decompress(Span<byte> buffer, ref ZSTD_Buffer output, ref ZSTD_Buffer input)
 		{
 			fixed(void* inputBufferHandle = &inputBuffer[0])
 			fixed(void* outputBufferHandle = &MemoryMarshal.GetReference(buffer))
@@ -158,7 +166,7 @@ namespace ZstdNet
 				input.buffer = new IntPtr(inputBufferHandle);
 				output.buffer = new IntPtr(outputBufferHandle);
 
-				ZSTD_decompressStream(dStream, ref output, ref input).EnsureZstdSuccess();
+				return ZSTD_decompressStream(dStream, ref output, ref input).EnsureZstdSuccess();
 			}
 		}
 

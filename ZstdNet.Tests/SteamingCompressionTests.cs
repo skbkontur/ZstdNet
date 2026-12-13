@@ -195,11 +195,11 @@ namespace ZstdNet.Tests
 				tempStream.Seek(0, SeekOrigin.Begin);
 
 				//NOTE: without ZSTD_endStream call on compression
-				var resultStream = new MemoryStream();
+				byte[] resultBuffer = new byte[testBuffer.Length];
 				using(var decompressionStream = new DecompressionStream(tempStream))
-					decompressionStream.CopyTo(resultStream);
+					decompressionStream.ReadExactly(resultBuffer);
 
-				CollectionAssert.AreEqual(testBuffer, resultStream.ToArray());
+				CollectionAssert.AreEqual(testBuffer, resultBuffer);
 			}
 		}
 
@@ -242,6 +242,31 @@ namespace ZstdNet.Tests
 				dataStream.CopyTo(compressionStream);
 
 			Assert.IsGreaterThan(resultStream.Length, dataStream.Length);
+		}
+
+		[TestMethod]
+		[DataRow(128, 1024)]
+		[DataRow(1023, 1024)]
+		[DataRow(1024, 1024)]
+		[DataRow(1025, 1024)]
+		[DataRow(32768, 1024)]
+		public void DecompressThrowsZstdExceptionOnTruncatedStream(int dataSize, int bufferSize)
+		{
+			var data = new byte[dataSize];
+			new Random(1337).NextBytes(data);
+
+			using var stream = new MemoryStream();
+			using (var compressionStream = new CompressionStream(stream))
+				compressionStream.Write(data);
+
+			stream.Seek(0, SeekOrigin.Begin);
+			stream.SetLength(stream.Length - 1);
+
+			using (var decompressionStream = new DecompressionStream(stream))
+			{
+				var ex = Assert.Throws<ZstdException>(() => decompressionStream.CopyTo(new MemoryStream(), bufferSize));
+				Assert.AreEqual(ZSTD_ErrorCode.ZSTD_error_noForwardProgress_inputEmpty, ex.Code);
+			}
 		}
 
 		[TestMethod]

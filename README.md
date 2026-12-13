@@ -48,7 +48,8 @@ http://fastcompression.blogspot.ru/2016/02/compressing-small-data.html
 
 The wrapper throws `ZstdException` in case of malformed data or an error inside *libzstd*.
 If the given destination buffer is too small, `ZstdException` with `ZSTD_error_dstSize_tooSmall`
-error code is thrown away.
+error code is thrown. If an unexpected end of a compressed stream is detected during decompression,
+`ZstdException` with `ZSTD_error_noForwardProgress_inputEmpty` error code is thrown.
 
 Check [zstd_errors.h](https://github.com/facebook/zstd/blob/v1.5.7/lib/zstd_errors.h#L60) for more info.
 
