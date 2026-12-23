@@ -197,7 +197,11 @@ namespace ZstdNet.Tests
 				//NOTE: without ZSTD_endStream call on compression
 				byte[] resultBuffer = new byte[testBuffer.Length];
 				using(var decompressionStream = new DecompressionStream(tempStream))
+				{
 					decompressionStream.ReadExactly(resultBuffer);
+					var ex = Assert.Throws<ZstdException>(() => decompressionStream.ReadByte());
+					Assert.AreEqual(ZSTD_ErrorCode.ZSTD_error_noForwardProgress_inputEmpty, ex.Code);
+				}
 
 				CollectionAssert.AreEqual(testBuffer, resultBuffer);
 			}
@@ -267,6 +271,69 @@ namespace ZstdNet.Tests
 				var ex = Assert.Throws<ZstdException>(() => decompressionStream.CopyTo(new MemoryStream(), bufferSize));
 				Assert.AreEqual(ZSTD_ErrorCode.ZSTD_error_noForwardProgress_inputEmpty, ex.Code);
 			}
+		}
+
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public async Task DecompressResumesAfterFlush(bool useAsync)
+		{
+			using var stream = new MemoryStream();
+			using var compressionStream = new CompressionStream(stream);
+			using var decompressionStream = new DecompressionStream(stream, checkEndOfStream: false);
+
+			ValueTask<int> Read(Memory<byte> buffer)
+				=> useAsync ? decompressionStream.ReadAsync(buffer) : ValueTask.FromResult(decompressionStream.Read(buffer.Span));
+
+			foreach(var data in new[] {new byte[] {1, 2, 3, 4}, new byte[] {5, 6, 7, 8}})
+			{
+				var start = stream.Length;
+				compressionStream.Write(data);
+				compressionStream.Flush();
+				stream.Position = start;
+
+				// Read all but the last byte. We should still get it without any more input.
+				var buffer = new byte[data.Length];
+				Assert.AreEqual(data.Length - 1, await Read(buffer.AsMemory(0, data.Length - 1)));
+				Assert.AreEqual(0, await Read(Memory<byte>.Empty));
+				Assert.AreEqual(1, await Read(buffer.AsMemory(data.Length - 1)));
+				CollectionAssert.AreEqual(data, buffer);
+
+				// If we keep calling libzstd with no input, it will throw a no-forward-progress error.
+				for(int i = 0; i < 20; i++)
+					Assert.AreEqual(0, await Read(buffer.AsMemory(0, 1)));
+			}
+		}
+
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public async Task DecompressReturnsAvailableDataWithEndOfStreamCheckDisabled(bool useAsync)
+		{
+			var data = DataGenerator.GetSmallBuffer(DataFill.Sequential);
+			using var stream = new MemoryStream();
+			using var compressionStream = new CompressionStream(stream);
+			compressionStream.Write(data);
+			compressionStream.Flush();
+			stream.Position = 0;
+
+			using var decompressionStream = new DecompressionStream(stream, checkEndOfStream: false, bufferSize: 1);
+			using var result = new MemoryStream();
+			if(useAsync)
+				await decompressionStream.CopyToAsync(result);
+			else
+				decompressionStream.CopyTo(result);
+
+			CollectionAssert.AreEqual(data, result.ToArray());
+		}
+
+		[TestMethod]
+		public void DecompressThrowsOnInvalidDataWithEndOfStreamCheckDisabled()
+		{
+			using var stream = new MemoryStream(new byte[8]);
+			using var decompressionStream = new DecompressionStream(stream, checkEndOfStream: false);
+			var ex = Assert.Throws<ZstdException>(() => decompressionStream.ReadByte());
+			Assert.AreEqual(ZSTD_ErrorCode.ZSTD_error_prefix_unknown, ex.Code);
 		}
 
 		[TestMethod]

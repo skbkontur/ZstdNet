@@ -48,8 +48,8 @@ http://fastcompression.blogspot.ru/2016/02/compressing-small-data.html
 
 The wrapper throws `ZstdException` in case of malformed data or an error inside *libzstd*.
 If the given destination buffer is too small, `ZstdException` with `ZSTD_error_dstSize_tooSmall`
-error code is thrown. If an unexpected end of a compressed stream is detected during decompression,
-`ZstdException` with `ZSTD_error_noForwardProgress_inputEmpty` error code is thrown.
+error code is thrown. By default, if the input stream ends before the last frame is complete,
+`DecompressionStream` throws `ZstdException` with the `ZSTD_error_noForwardProgress_inputEmpty` error code.
 
 Check [zstd_errors.h](https://github.com/facebook/zstd/blob/v1.6.0/lib/zstd_errors.h#L60) for more info.
 
@@ -231,14 +231,23 @@ Implementation of streaming decompression. The stream is read-only.
   DecompressionStream(Stream stream);
   DecompressionStream(Stream stream, int bufferSize);
   DecompressionStream(Stream stream, DecompressionOptions options, int bufferSize = 0);
+  DecompressionStream(Stream stream, bool checkEndOfStream, DecompressionOptions options = null, int bufferSize = 0);
   ```
 
   Options:
-    - `Stream stream` &mdash; input stream for reading raw data.
+    - `Stream stream`
+      Input stream for reading compressed data.
     - `DecompressionOptions options`
       Default is `null` (no dictionary).
-    - `int bufferSize` &mdash; buffer size used for decompression buffer.
-      Default is the result of calling `ZSTD_DStreamInSize` &mdash; recommended size for input buffer (currently ~128KB).
+    - `int bufferSize`
+      Size of the input buffer. Default is the recommended size returned by `ZSTD_DStreamInSize` (currently ~128KB).
+    - `bool checkEndOfStream`
+      Default is `true` to detect truncated frames. Set to `false` if the input stream returns 0
+      between messages in the same Zstd frame. `Read` and `ReadAsync` return any buffered data,
+      then 0. Use the same `DecompressionStream` for the next message.
+
+      For example, flushing after each WebSocket message lets you read it right away.
+      Keeping the frame open can improve compression if the messages are similar.
 
   The buffer for decompression is allocated using `ArrayPool<byte>.Shared.Rent()`.
 
